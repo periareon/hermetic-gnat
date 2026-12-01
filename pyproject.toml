@@ -1,0 +1,14 @@
+# Lint configuration only; this repository is not a Python package.  The two
+# scripts it covers run on the build hosts' own interpreters, the oldest
+# being Python 3.7 in the Debian 10 container (scripts/mktar.py).
+
+[tool.ruff]
+target-version = "py37"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+files = ["scripts/mktar.py", "tools/rules_ada_versions.py"]

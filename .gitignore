@@ -1,7 +1,7 @@
 /work/
 /out/
-*.tar.gz
-*.tar.gz.sha256
+*.tar.zst
+*.tar.zst.sha256
 *.part
 __pycache__/
 .DS_Store

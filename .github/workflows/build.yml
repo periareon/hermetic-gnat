@@ -177,8 +177,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # msys2 only supplies the POSIX build environment (bash, make, bison,
-      # python for the archive writer).  The compiler used is the pinned
-      # bootstrap GNAT; no msys2 mingw-w64 toolchain is installed.
+      # python for the archive writer, zstd for the archive check).  The
+      # compiler used is the pinned bootstrap GNAT; no msys2 mingw-w64
+      # toolchain is installed.
       - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2
         with:
           msystem: MINGW64
@@ -190,6 +191,7 @@ jobs:
             tar
             xz
             bzip2
+            zstd
             zip
 
       # GCC's prefix must read the same as a POSIX path and as a Windows path
@@ -250,7 +252,7 @@ jobs:
           ls -la dist
       - name: Check archive
         shell: bash
-        run: scripts/ci/test-archive.sh dist/gnat-*.tar.gz
+        run: scripts/ci/test-archive.sh dist/gnat-*.tar.zst
 
   test-container:
     name: Test ${{ matrix.artifact }} in ${{ matrix.label }}
@@ -280,4 +282,4 @@ jobs:
           uname -a
           ldd --version | head -1
       - name: Check archive
-        run: bash scripts/ci/test-archive.sh dist/gnat-*.tar.gz
+        run: bash scripts/ci/test-archive.sh dist/gnat-*.tar.zst

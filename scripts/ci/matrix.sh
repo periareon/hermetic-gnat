@@ -48,7 +48,7 @@ add() {
 # Debian 10 is end-of-life: its packages now live on archive.debian.org.
 # The security repo is required too: the image's libc6 comes from it, and
 # libc6-dev must match that exact version.
-deb10_setup="{ echo 'deb http://archive.debian.org/debian buster main'; echo 'deb http://archive.debian.org/debian-security buster/updates main'; } > /etc/apt/sources.list && apt-get -o Acquire::Check-Valid-Until=false update -qq && apt-get install -y -qq --no-install-recommends libc6-dev"
+deb10_setup="{ echo 'deb http://archive.debian.org/debian buster main'; echo 'deb http://archive.debian.org/debian-security buster/updates main'; } > /etc/apt/sources.list && apt-get -o Acquire::Check-Valid-Until=false update -qq && apt-get install -y -qq --no-install-recommends libc6-dev zstd"
 
 for gcc in ${versions}; do
     if want linux-x86_64; then
@@ -56,7 +56,7 @@ for gcc in ${versions}; do
         # Newer host than the build container, and the glibc floor itself.
         add native    "${gcc}" x86_64-linux '{"platform":"linux-x86_64","runner":"ubuntu-22.04","label":"ubuntu-22.04 host"}'
         add container "${gcc}" x86_64-linux '{"platform":"linux-x86_64","runner":"ubuntu-24.04","image":"debian:10","setup":"'"${deb10_setup}"'","label":"debian 10 (glibc 2.28)"}'
-        add container "${gcc}" x86_64-linux '{"platform":"linux-x86_64","runner":"ubuntu-24.04","image":"almalinux:8","setup":"dnf install -y -q glibc-devel","label":"almalinux 8 (glibc 2.28)"}'
+        add container "${gcc}" x86_64-linux '{"platform":"linux-x86_64","runner":"ubuntu-24.04","image":"almalinux:8","setup":"dnf install -y -q glibc-devel zstd","label":"almalinux 8 (glibc 2.28)"}'
     fi
     if want linux-aarch64; then
         add linux "${gcc}" aarch64-linux '{"arch":"aarch64","runner":"ubuntu-24.04-arm"}'

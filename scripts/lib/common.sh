@@ -206,12 +206,13 @@ pa_fetch() {
     pa_verify_sha256 "${dest}" "${sha}"
 }
 
-# pa_extract TARBALL DESTDIR [STRIP_COMPONENTS]
+# pa_extract TARBALL DESTDIR [STRIP_COMPONENTS [TAR_ARGS...]]
 pa_extract() {
     local tarball="$1" dest="$2" strip="${3:-0}"
+    shift "$(( $# < 3 ? $# : 3 ))"
     mkdir -p "${dest}"
     pa_log "extracting $(basename "${tarball}") -> ${dest}"
-    tar -xf "${tarball}" -C "${dest}" --strip-components="${strip}"
+    tar -xf "${tarball}" -C "${dest}" --strip-components="${strip}" "$@"
 }
 
 # ---------------------------------------------------------------------------

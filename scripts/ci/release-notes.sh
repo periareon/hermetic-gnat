@@ -39,7 +39,7 @@ for gcc in ${versions}; do
 | Archive | Runs on | SHA-256 |
 |---|---|---|
 EOF
-    for f in "${dist}"/gnat-*-"${gcc}".tar.gz; do
+    for f in "${dist}"/gnat-*-"${gcc}".tar.zst; do
         name="$(basename "${f}")"
         printf '| `%s` | %s | `%s` |\n' "${name}" "$(runs_on "${name}")" "$(cut -d' ' -f1 "${f}.sha256")"
     done
@@ -73,5 +73,5 @@ $(python3 "${here}/../../tools/rules_ada_versions.py" --repo "${repo}" --server 
 * \`share/hermetic-gnat/manifest.json\`: every source URL, checksum and configure flag used
 * \`share/licenses/\`: license texts of everything included
 
-Shared pins: binutils ${BINUTILS_VERSION} \`${BINUTILS_SHA256}\`; GMP ${GMP_VERSION} \`${GMP_SHA256}\`; MPFR ${MPFR_VERSION} \`${MPFR_SHA256}\`; MPC ${MPC_VERSION} \`${MPC_SHA256}\`; ISL ${ISL_VERSION} \`${ISL_SHA256}\`; mingw-w64 ${MINGW_VERSION} \`${MINGW_SHA256}\`.
+Shared pins: binutils ${BINUTILS_VERSION} \`${BINUTILS_SHA256}\`; GMP ${GMP_VERSION} \`${GMP_SHA256}\`; MPFR ${MPFR_VERSION} \`${MPFR_SHA256}\`; MPC ${MPC_VERSION} \`${MPC_SHA256}\`; ISL ${ISL_VERSION} \`${ISL_SHA256}\`; mingw-w64 ${MINGW_VERSION} \`${MINGW_SHA256}\`; zstd ${ZSTD_VERSION} \`${ZSTD_SHA256}\` (archive compressor).
 EOF
