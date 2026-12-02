@@ -18,7 +18,7 @@ apt-get -o Acquire::Check-Valid-Until=false -qq update
 apt-get -qq install -y --no-install-recommends \
     gnat gnat-8 gcc g++ binutils libc6-dev \
     make m4 flex bison patch file \
-    xz-utils bzip2 curl ca-certificates python3 \
+    xz-utils bzip2 zstd curl ca-certificates python3 \
     >/dev/null
 
 # Unversioned tool names are what GCC's build system invokes.

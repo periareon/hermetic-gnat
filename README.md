@@ -6,11 +6,11 @@ consumed by [rules_ada](https://github.com/periareon/rules_ada).
 
 | Platform | Archive | Runs on |
 |---|---|---|
-| Linux x86_64 | `gnat-x86_64-linux-<gcc>.tar.gz` | glibc ≥ 2.28 (RHEL 8, Debian 10, Ubuntu 18.10 and newer) |
-| Linux arm64 | `gnat-aarch64-linux-<gcc>.tar.gz` | same |
-| macOS x86_64 | `gnat-x86_64-darwin-<gcc>.tar.gz` | macOS 11+, with Xcode or Command Line Tools |
-| macOS arm64 | `gnat-aarch64-darwin-<gcc>.tar.gz` | macOS 11+, with Xcode or Command Line Tools |
-| Windows x86_64 | `gnat-x86_64-windows64-<gcc>.tar.gz` | Windows 7+; Windows 11 on ARM via x64 emulation |
+| Linux x86_64 | `gnat-x86_64-linux-<gcc>.tar.zst` | glibc ≥ 2.28 (RHEL 8, Debian 10, Ubuntu 18.10 and newer) |
+| Linux arm64 | `gnat-aarch64-linux-<gcc>.tar.zst` | same |
+| macOS x86_64 | `gnat-x86_64-darwin-<gcc>.tar.zst` | macOS 11+, with Xcode or Command Line Tools |
+| macOS arm64 | `gnat-aarch64-darwin-<gcc>.tar.zst` | macOS 11+, with Xcode or Command Line Tools |
+| Windows x86_64 | `gnat-x86_64-windows64-<gcc>.tar.zst` | Windows 7+; Windows 11 on ARM via x64 emulation |
 
 There is no Windows arm64 archive: no released GCC has an exception unwinder
 or a GNAT runtime for `aarch64-w64-mingw32`. The x86_64 archive under x64
@@ -37,7 +37,8 @@ Each archive is produced by [scripts/build-all.sh](scripts/build-all.sh)
 from sources pinned by checksum in `versions/`:
 
 1. Static GMP, MPFR, MPC and ISL, then binutils (Linux, Windows) and the
-   mingw-w64 headers and CRT (Windows) are built into the prefix.
+   mingw-w64 headers and CRT (Windows) are built into the prefix, along
+   with the zstd that compresses the archive in step 3.
 2. GCC is configured with C, C++ and Ada and built with its standard
    3-stage bootstrap, so the shipped compiler was compiled by itself. Linux
    builds run inside a pinned Debian 10 container and bootstrap from its
@@ -45,7 +46,9 @@ from sources pinned by checksum in `versions/`:
 3. Packaging prunes docs and build-host headers, folds `lib64` into `lib`,
    copies the assembler and linker next to `gnat1` so the driver never needs
    `PATH`, adds license texts and a manifest, and writes a deterministic
-   tarball.
+   zstd-compressed tarball (`zstd -19 --long=27` with the pinned zstd, so
+   the same tree gives the same bytes on any host at any time; about half
+   the size of gzip; Bazel has extracted `.tar.zst` since 5.1).
 
 What makes the result portable: Linux executables reference no glibc symbol
 newer than 2.28 and no library but libc; macOS binaries are built for
@@ -100,7 +103,7 @@ check"` reruns a subset of stages, `PA_JOBS` sets parallelism. To verify any
 archive, including one from a release:
 
 ```sh
-scripts/ci/test-archive.sh gnat-x86_64-linux-16.1.0.tar.gz
+scripts/ci/test-archive.sh gnat-x86_64-linux-16.1.0.tar.zst
 ```
 
 To add a GCC version, copy the closest `versions/<gcc>.env`, update the FSF

@@ -43,7 +43,7 @@ for stage in ${stages}; do
             if [ -n "${PA_SKIP_CHECK:-}" ]; then
                 pa_log "PA_SKIP_CHECK set; skipping"
             else
-                "${here}/ci/test-archive.sh" "${PA_OUT}/$(pa_release_name).tar.gz"
+                "${here}/ci/test-archive.sh" "${PA_OUT}/$(pa_release_name).tar.zst"
             fi
             ;;
         *) pa_die "unknown stage: ${stage}" ;;

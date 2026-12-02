@@ -18,7 +18,7 @@
 #
 #   2. Push the tag yourself:  git tag 2026.09.30 && git push origin 2026.09.30
 #
-# Every release carries the archives (gnat-<arch>-<os>-<gcc>.tar.gz), their
+# Every release carries the archives (gnat-<arch>-<os>-<gcc>.tar.zst), their
 # sha256 sidecars, a SHA256SUMS file, the build manifests, and notes with
 # the ready-to-paste rules_ada versions.bzl content.
 
@@ -145,13 +145,13 @@ jobs:
           # release is worse than none.
           for gcc in $(../scripts/env.sh --list); do
             for p in x86_64-linux aarch64-linux x86_64-darwin aarch64-darwin x86_64-windows64; do
-              f="gnat-${p}-${gcc}.tar.gz"
+              f="gnat-${p}-${gcc}.tar.zst"
               [ -f "${f}" ] || { echo "::error::missing ${f}"; exit 1; }
               [ -f "${f}.sha256" ] || { echo "::error::missing ${f}.sha256"; exit 1; }
               sha256sum -c "${f}.sha256"
             done
           done
-          cat ./*.tar.gz.sha256 > SHA256SUMS
+          cat ./*.tar.zst.sha256 > SHA256SUMS
           cd ..
           scripts/ci/release-notes.sh dist "${{ needs.resolve.outputs.tag }}" > notes.md
           cat notes.md
@@ -173,7 +173,7 @@ jobs:
           make_latest: true
           fail_on_unmatched_files: true
           files: |
-            dist/*.tar.gz
-            dist/*.tar.gz.sha256
+            dist/*.tar.zst
+            dist/*.tar.zst.sha256
             dist/*.manifest.json
             dist/SHA256SUMS

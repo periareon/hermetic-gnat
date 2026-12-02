@@ -6,7 +6,9 @@
 #   3. Linux/Windows: copy as/ld/nm into libexec so gcc never needs PATH
 #   4. add license texts and a build manifest
 #   5. macOS: make sure every Mach-O carries a valid (ad hoc) signature
-#   6. write a deterministic <name>.tar.gz plus a .sha256 sidecar
+#   6. write a deterministic <name>.tar.zst (with the zstd built by
+#      build-deps.sh, so the bytes do not depend on the host) plus a
+#      .sha256 sidecar
 
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -109,7 +111,8 @@ cat > share/hermetic-gnat/manifest.json <<EOF
     "mpc": {"url": "${MPC_URL}", "sha256": "${MPC_SHA256}"},
     "isl": {"url": "${ISL_URL}", "sha256": "${ISL_SHA256}"},
     "binutils": {"url": "${BINUTILS_URL}", "sha256": "${BINUTILS_SHA256}"},
-    "mingw-w64": {"url": "${MINGW_URL}", "sha256": "${MINGW_SHA256}"}
+    "mingw-w64": {"url": "${MINGW_URL}", "sha256": "${MINGW_SHA256}"},
+    "zstd": {"url": "${ZSTD_URL}", "sha256": "${ZSTD_SHA256}"}
   },
   "configure_args": ${configure_args_json}
 }
@@ -135,9 +138,11 @@ fi
 
 # --- 6. archive -----------------------------------------------------------------
 mkdir -p "${PA_OUT}"
-out="${PA_OUT}/${name}.tar.gz"
-python3 "${here}/mktar.py" --output "${out}" --root-name "${name}" --mtime "${SOURCE_DATE_EPOCH}" "${PA_PREFIX}"
-(cd "${PA_OUT}" && printf '%s  %s\n' "$(pa_sha256 "${name}.tar.gz")" "${name}.tar.gz" > "${name}.tar.gz.sha256")
+out="${PA_OUT}/${name}.tar.zst"
+zstd_bin="${PA_DEPS}/bin/zstd${PA_EXE}"
+[ -x "${zstd_bin}" ] || pa_die "no pinned zstd at ${zstd_bin}; run build-deps.sh first"
+python3 "${here}/mktar.py" --zstd "${zstd_bin}" --output "${out}" --root-name "${name}" --mtime "${SOURCE_DATE_EPOCH}" "${PA_PREFIX}"
+(cd "${PA_OUT}" && printf '%s  %s\n' "$(pa_sha256 "${name}.tar.zst")" "${name}.tar.zst" > "${name}.tar.zst.sha256")
 cp share/hermetic-gnat/manifest.json "${PA_OUT}/${name}.manifest.json"
 pa_log "wrote ${out} ($(du -h "${out}" | cut -f1))"
-cat "${PA_OUT}/${name}.tar.gz.sha256" >&2
+cat "${PA_OUT}/${name}.tar.zst.sha256" >&2

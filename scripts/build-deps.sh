@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build GMP, MPFR, MPC and (except on macOS) ISL as static, PIC libraries
 # into $PA_DEPS.  They are linked into the compiler proper, so the shipped
-# toolchain has no runtime dependency on them.
+# toolchain has no runtime dependency on them.  Also builds the pinned zstd
+# that package.sh compresses the archive with.
 
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,6 +11,37 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 pa_init
 pa_setup_path
 triple="$(pa_triple)"
+
+# The archive compressor.  Built from the pinned source so that the same
+# tree gives the same bytes on every build host and at any later date (the
+# zstd on PATH moves with brew/pacman).  Without zlib/lzma/lz4 support so
+# that no system library is picked up; threading stays on, zstd output
+# does not depend on the thread count.
+build_zstd() {
+    local out="${PA_DEPS}/bin/zstd${PA_EXE}"
+    if [ -x "${out}" ]; then
+        pa_log "zstd already built: ${out}"
+        return 0
+    fi
+    local src="${PA_SRC}/zstd-${ZSTD_VERSION}" bld="${PA_BUILD}/zstd-${ZSTD_VERSION}"
+    [ -d "${src}" ] || pa_die "zstd source not unpacked at ${src}; run fetch-sources.sh first"
+    pa_log "building zstd ${ZSTD_VERSION}"
+    rm -rf "${bld}"; cp -a "${src}" "${bld}"
+    local make_args=(-C "${bld}/programs" -j"${PA_JOBS}" CC="${CC:-gcc}"
+                     HAVE_ZLIB=0 HAVE_LZMA=0 HAVE_LZ4=0)
+    case "${PA_OS}" in
+        # On Windows zstd threads with the Win32 API, but its Makefile still
+        # links -pthread, and the bootstrap GNAT (win32 thread model) has no
+        # libpthread to satisfy that.
+        windows) pa_run make "${make_args[@]}" THREAD_LD= zstd ;;
+        *)       pa_run make "${make_args[@]}" zstd ;;
+    esac
+    mkdir -p "${PA_DEPS}/bin"
+    install -m 0755 "${bld}/programs/zstd${PA_EXE}" "${out}"
+    rm -rf "${bld}"
+    "${out}" --version >&2
+}
+build_zstd
 
 if [ -f "${PA_DEPS}/.done" ]; then
     pa_log "deps already built in ${PA_DEPS}"

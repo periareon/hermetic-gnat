@@ -10,16 +10,17 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "${here}/lib/common.sh"
 pa_init
 
-# fetch_and_unpack NAME URL SHA256 SRCDIR_NAME
+# fetch_and_unpack NAME URL SHA256 SRCDIR_NAME [TAR_ARGS...]
 fetch_and_unpack() {
     local name="$1" url="$2" sha="$3" srcdir="$4"
+    shift 4
     local tarball
     tarball="${PA_DOWNLOADS}/$(basename "${url}")"
     pa_fetch "${url}" "${sha}" "${tarball}"
     if [ -d "${PA_SRC}/${srcdir}" ]; then
         pa_log "already unpacked: ${srcdir}"
     else
-        pa_extract "${tarball}" "${PA_SRC}"
+        pa_extract "${tarball}" "${PA_SRC}" 0 "$@"
         [ -d "${PA_SRC}/${srcdir}" ] || pa_die "${name}: expected ${PA_SRC}/${srcdir} after extraction"
     fi
 }
@@ -51,6 +52,10 @@ fi
 if [ "${PA_OS}" = windows ]; then
     fetch_and_unpack mingw "${MINGW_URL}" "${MINGW_SHA256}" "mingw-w64-v${MINGW_VERSION}"
 fi
+# Only lib/ and programs/ are built.  tests/ holds symlinks (unzstd -> zstd)
+# that msys2's tar cannot create on the /pa mount, so it is left out.
+fetch_and_unpack zstd "${ZSTD_URL}" "${ZSTD_SHA256}" "zstd-${ZSTD_VERSION}" \
+    --exclude="zstd-${ZSTD_VERSION}/tests"
 
 # ---------------------------------------------------------------------------
 # Target triple.  Canonical config.guess output on Linux/macOS (matches what
