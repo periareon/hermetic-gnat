@@ -16,7 +16,8 @@
 #      it, and with gnatmake) and its output compared
 #   3. dynamic dependencies of every executable against a per-OS allowlist,
 #      the glibc symbol-version ceiling (Linux), the deployment target and
-#      code signature (macOS), DLL imports (Windows)
+#      code signature (macOS), DLL imports (Windows); on Linux also the
+#      oldest glibc the static Ada runtime can be linked against
 #   4. no build-prefix leakage in the driver's search paths
 
 set -uo pipefail
@@ -300,6 +301,51 @@ linux)
     [ "${checked}" -gt 0 ] || fail "no ELF executables found to inspect"
     [ "${bad_needed}" -eq 0 ] && pass "${checked} executables link only libc/libm/libdl/libpthread/librt" || fail "${bad_needed} unexpected shared-library dependencies"
     [ "${bad_glibc}" -eq 0 ] && pass "highest glibc symbol version ${worst} <= ${LINUX_GLIBC_FLOOR}" || fail "glibc floor ${LINUX_GLIBC_FLOOR} exceeded (highest ${worst})"
+
+    # The static Ada runtime is linked into user programs against the C
+    # library of *their* build, which with a hermetic C/C++ toolchain is a
+    # sysroot that may be older than any machine the compiler runs on.  So
+    # the archives may only refer to functions LINUX_RUNTIME_GLIBC_FLOOR
+    # already had.  What counts is the version a name first appeared under
+    # (the lowest GLIBC_x.y this machine's glibc exports it as); a newer
+    # default version of an old function, like pow@@GLIBC_2.29 or the
+    # pthread functions that moved into libc in 2.34, binds to the old one
+    # when linking against an old library.
+    NM="${TC}/bin/nm"
+    [ -x "${NM}" ] || NM=nm
+    libc_dir="$(dirname "$("${GCC}" -print-file-name=libc.so.6)")"
+    system_libs=()
+    for lib in libc.so.6 libm.so.6 libpthread.so.0 librt.so.1 libdl.so.2; do
+        [ -f "${libc_dir}/${lib}" ] && system_libs+=("${libc_dir}/${lib}")
+    done
+    if [ -f "${libc_dir}/libc.so.6" ]; then
+        too_new="$(
+            {
+                "${READELF}" -W --dyn-syms "${system_libs[@]}" | awk '
+                    $7 != "UND" && $8 ~ /@+GLIBC_[0-9]/ {
+                        split($8, part, /@+GLIBC_/); print "first", part[1], part[2]
+                    }'
+                "${NM}" -u "${ADALIB}"/*.a 2>/dev/null | awk '$1 == "U" { print "undef", $2 }' | sort -u
+            } | awk -v floor="${LINUX_RUNTIME_GLIBC_FLOOR}" '
+                function older(a, b,    x, y, i, n) {      # a < b, dotted versions
+                    n = split(a, x, "."); split(b, y, ".")
+                    for (i = 1; i <= 3; i++) {
+                        if ((x[i] + 0) != (y[i] + 0)) return (x[i] + 0) < (y[i] + 0)
+                    }
+                    return 0
+                }
+                $1 == "first" { if (!($2 in first) || older($3, first[$2])) first[$2] = $3 }
+                $1 == "undef" { if (($2 in first) && older(floor, first[$2])) print $2 "@GLIBC_" first[$2] }
+            ' | sort | tr '\n' ' '
+        )"
+        if [ -z "${too_new}" ]; then
+            pass "static Ada runtime links against glibc ${LINUX_RUNTIME_GLIBC_FLOOR} (no newer function referenced)"
+        else
+            fail "static Ada runtime needs functions newer than glibc ${LINUX_RUNTIME_GLIBC_FLOOR}: ${too_new}"
+        fi
+    else
+        echo "  --   libc.so.6 not found next to the linker inputs; runtime link floor not checked"
+    fi
     ;;
 darwin)
     bad_dep=0; bad_min=0; bad_sig=0; checked=0; worst="0"
