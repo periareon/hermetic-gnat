@@ -4,9 +4,10 @@
 #   1. prune documentation, libtool files and build-host-specific headers
 #   2. Linux: fold lib64/ into lib/ (rules_ada globs lib/**)
 #   3. Linux/Windows: copy as/ld/nm into libexec so gcc never needs PATH
-#   4. add license texts and a build manifest
-#   5. macOS: make sure every Mach-O carries a valid (ad hoc) signature
-#   6. write a deterministic <name>.tar.zst (with the zstd built by
+#   4. Linux: keep the static Ada runtime linkable against old glibc
+#   5. add license texts and a build manifest
+#   6. macOS: make sure every Mach-O carries a valid (ad hoc) signature
+#   7. write a deterministic <name>.tar.zst (with the zstd built by
 #      build-deps.sh, so the bytes do not depend on the host) plus a
 #      .sha256 sidecar
 
@@ -62,7 +63,30 @@ if [ "${PA_OS}" != darwin ]; then
     done
 fi
 
-# --- 4. licenses + manifest -----------------------------------------------------
+# --- 4. static Ada runtime vs. old glibc (Linux) ---------------------------------
+# The runtime's C sources are built with 64-bit file offsets, and the glibc
+# 2.28 headers of the build container then compile every fcntl() call into
+# a reference to fcntl64, a name older C libraries do not export (and
+# Chromium's Debian sysroots hide).  libgnat.a is linked into user programs
+# against whatever C library *their* build uses, so that one reference made
+# it unlinkable below glibc 2.28: "undefined symbol: fcntl64".  On LP64
+# Linux fcntl and fcntl64 are the same function, so the archives refer to
+# the old name instead.  The shared libgnat keeps its versioned reference;
+# it only ever meets the glibc of a machine the toolchain runs on.
+# scripts/check.sh holds the archives to LINUX_RUNTIME_GLIBC_FLOOR.
+if [ "${PA_OS}" = linux ]; then
+    case "${triple}" in
+        x86_64-*|aarch64-*) ;;
+        *) pa_die "${triple}: check that fcntl64 is fcntl here before renaming it" ;;
+    esac
+    for archive in "${libsubdir}"/adalib/*.a; do
+        [ -f "${archive}" ] || continue
+        "bin/objcopy${PA_EXE}" --redefine-sym fcntl64=fcntl "${archive}" "${archive}.tmp"
+        mv -f "${archive}.tmp" "${archive}"
+    done
+fi
+
+# --- 5. licenses + manifest -----------------------------------------------------
 gcc_src="$(pa_gcc_src)"
 add_licenses() {
     local pkg="$1" dir="$2"; shift 2
@@ -89,7 +113,7 @@ configure_args_json="$(python3 -c 'import json,sys; print(json.dumps([l.rstrip("
 gcc_source_url="${GCC_URL}"; gcc_source_sha="${GCC_SHA256}"
 if [ "${PA_OS}" = darwin ]; then gcc_source_url="${GCC_DARWIN_URL}"; gcc_source_sha="${GCC_DARWIN_SHA256}"; fi
 case "${PA_OS}" in
-    linux)  floor_json="\"glibc_floor\": \"${LINUX_GLIBC_FLOOR}\"" ;;
+    linux)  floor_json="\"glibc_floor\": \"${LINUX_GLIBC_FLOOR}\", \"runtime_glibc_floor\": \"${LINUX_RUNTIME_GLIBC_FLOOR}\"" ;;
     darwin) floor_json="\"macos_deployment_target\": \"${MACOS_DEPLOYMENT_TARGET}\"" ;;
     *)      floor_json="\"windows_min_version\": \"${MINGW_WINNT}\", \"msvcrt\": \"msvcrt\"" ;;
 esac
@@ -119,7 +143,7 @@ cat > share/hermetic-gnat/manifest.json <<EOF
 EOF
 python3 -c 'import json,sys; json.load(open(sys.argv[1]))' share/hermetic-gnat/manifest.json
 
-# --- 5. macOS code signatures --------------------------------------------------
+# --- 6. macOS code signatures --------------------------------------------------
 if [ "${PA_OS}" = darwin ]; then
     # The linker signs ad hoc; strip normally preserves that, but verify and
     # re-sign anything that lost its signature rather than ship a binary
@@ -136,7 +160,7 @@ if [ "${PA_OS}" = darwin ]; then
     done < <(find bin libexec lib -type f \( -perm -u+x -o -name '*.dylib' \) -print0)
 fi
 
-# --- 6. archive -----------------------------------------------------------------
+# --- 7. archive -----------------------------------------------------------------
 mkdir -p "${PA_OUT}"
 out="${PA_OUT}/${name}.tar.zst"
 zstd_bin="${PA_DEPS}/bin/zstd${PA_EXE}"

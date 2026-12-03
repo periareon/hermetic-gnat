@@ -51,10 +51,12 @@ from sources pinned by checksum in `versions/`:
    the size of gzip; Bazel has extracted `.tar.zst` since 5.1).
 
 What makes the result portable: Linux executables reference no glibc symbol
-newer than 2.28 and no library but libc; macOS binaries are built for
-macOS 11 and signed; Windows binaries import only system DLLs and bundle the
-mingw-w64 CRT; all prerequisites are linked statically; nothing depends on
-the install location.
+newer than 2.28 and no library but libc, and the static Ada runtime that
+ends up in user programs refers to no function newer than glibc 2.17, so it
+links against the older sysroots hermetic C/C++ toolchains bring; macOS
+binaries are built for macOS 11 and signed; Windows binaries import only
+system DLLs and bundle the mingw-w64 CRT; all prerequisites are linked
+statically; nothing depends on the install location.
 
 ## How an archive is verified
 
@@ -70,7 +72,8 @@ through [scripts/check.sh](scripts/check.sh), which:
   tasking, exceptions, containers, Ada 2022, numerics, C interop), once the
   way rules_ada links and once with `gnatmake`;
 - inspects every executable: `NEEDED` entries and glibc symbol versions on
-  Linux, linked libraries, minimum OS and code signature on macOS, DLL
+  Linux (and the functions the static Ada runtime refers to), linked
+  libraries, minimum OS and code signature on macOS, DLL
   imports on Windows.
 
 A release is only created if every archive of every GCC version passes.
