@@ -31,6 +31,20 @@ else
     pa_extract "${tarball}" "${PA_BOOTSTRAP}" 1
 fi
 
+# The archive's include-fixed holds copies of the SDK headers of the machine
+# GNAT-FSF-builds built it on (macOS 12 for 13.2.0-2, macOS 14 for
+# 14.2.0-1).  They shadow the SDK in use here, and their stdio.h no longer
+# fits a macOS 15 SDK, where <_stdio.h> carries the declarations behind the
+# same _STDIO_H_ guard.  Same pruning as package.sh applies to the toolchain
+# we ship.
+if [ "${PA_OS}" = darwin ]; then
+    for fixed in "${PA_BOOTSTRAP}"/lib/gcc/*/*/include-fixed; do
+        [ -d "${fixed}" ] || continue
+        find "${fixed}" -mindepth 1 \
+            ! -name limits.h ! -name syslimits.h ! -name README -exec rm -rf {} +
+    done
+fi
+
 pa_setup_path
 pa_log "bootstrap compiler: $(gcc --version | head -1)"
 gnatmake --version | head -1 >&2
