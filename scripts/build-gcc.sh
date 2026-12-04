@@ -123,6 +123,19 @@ fi
 
 printf '%s\n' "${args[@]}" > "${PA_WORK}/gcc-configure-args.txt"
 
+make_args=(MAKEINFO=true)
+if [ "${PA_OS}" = darwin ]; then
+    # From stage 2 on, GCC's makefiles export DYLD_LIBRARY_PATH pointing at
+    # the libraries of the previous stage.  Programs the bootstrap GNAT
+    # builds along the way (ada/gen_il) then load the new libgcc_s instead
+    # of their own and jump through a null pointer.  With System Integrity
+    # Protection on, /bin/sh drops the variable and nobody notices; the
+    # GitHub runners have it off.  --enable-darwin-at-rpath already makes
+    # the build find its libraries without the variable, so have make
+    # export a name nothing reads instead.
+    make_args+=(RPATH_ENVVAR=PA_UNUSED_LIBRARY_PATH)
+fi
+
 configure="${src}/configure"
 if [ "${PA_OS}" = windows ]; then
     # Configure with a *relative* source directory, as msys2's own GCC
@@ -138,8 +151,8 @@ fi
 (
     cd "${bld}"
     pa_run "${configure}" "${args[@]}"
-    pa_run make -j"${PA_JOBS}" MAKEINFO=true
-    pa_run make -j1 install-strip MAKEINFO=true
+    pa_run make -j"${PA_JOBS}" "${make_args[@]}"
+    pa_run make -j1 install-strip "${make_args[@]}"
 )
 
 case "${PA_OS}" in
